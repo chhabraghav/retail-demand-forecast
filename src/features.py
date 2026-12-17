@@ -5,10 +5,11 @@ KEYS = ["Store", "Dept"]
 MIN_LAG = 14  # longest forecast horizon is 14 weeks, so every lag must be >= 14
 
 
-def _lag_features(sales):
-    """Lagged sales per series, built on a complete weekly grid."""
+def _lag_features(sales, through):
+    """Lagged sales per series, built on a complete weekly grid that runs up to `through`."""
     wide = sales.pivot_table(index="Date", columns=KEYS, values="Weekly_Sales")
-    wide = wide.reindex(pd.date_range(wide.index.min(), wide.index.max(), freq="7D"))
+    end = max(wide.index.max(), through)
+    wide = wide.reindex(pd.date_range(wide.index.min(), end, freq="7D"))
     wide.index.name = "Date"
     feats = {
         "lag_14": wide.shift(14),
@@ -36,12 +37,16 @@ def _calendar_features(d):
     return out
 
 
-def build_features(train_file_df, features_df, stores_df):
+def build_features(train_file_df, features_df, stores_df, future_df=None):
     """Build one feature table for ALL dates (train and holdout together).
-    Lags are >= 14 weeks, so a holdout row never sees sales after the forecast origin."""
-    df = train_file_df.merge(features_df.drop(columns="IsHoliday"), on=["Store", "Date"], how="left")
+    Lags are >= 14 weeks, so a holdout row never sees sales after the forecast origin.
+    `future_df` (optional) holds future Store/Dept/Date/IsHoliday rows to forecast."""
+    base = train_file_df
+    if future_df is not None:
+        base = pd.concat([train_file_df, future_df[list(train_file_df.columns)]], ignore_index=True)
+    df = base.merge(features_df.drop(columns="IsHoliday"), on=["Store", "Date"], how="left")
     df = df.merge(stores_df, on="Store", how="left")
-    df = df.merge(_lag_features(train_file_df), on=KEYS + ["Date"], how="left")
+    df = df.merge(_lag_features(train_file_df, base["Date"].max()), on=KEYS + ["Date"], how="left")
     df = pd.concat([df, _calendar_features(df["Date"])], axis=1)
     md = ["MarkDown1", "MarkDown2", "MarkDown3", "MarkDown4", "MarkDown5"]
     df["has_markdown"] = df[md].notna().any(axis=1).astype(int)
