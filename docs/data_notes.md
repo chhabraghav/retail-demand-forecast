@@ -18,3 +18,15 @@
 
 **- The biggest sales weeks (pre-Christmas) are not flagged IsHoliday, so build our own holiday features.**
 
+
+**## Findings**
+
+fold	model	WMAE	MAE
+holiday_season	last value	4,749	4,072
+holiday_season	same week last year	2,229	2,056
+summer_autumn	last value	2,176	2,130
+summer_autumn	same week last year	1,688	1,661
+
+Same week last year beats last value in both folds, by a lot (more than half the error) in the holiday season. That's the seasonality showing.
+The holiday season is the harder test: the errors are larger because the spikes are big and the Christmas week isn't flagged as a holiday.
+
